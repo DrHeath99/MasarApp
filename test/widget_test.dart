@@ -23,9 +23,9 @@ void main() {
   String? fakeLocalFlowBackup;
   final exportedFlowFiles = <String>[];
   final savedFlowData = <String>[];
-  final savedSettings = >[];
+  final savedSettings = List.empty(growable: true);
   final requestedNativeActions = <String>[];
-  final startedSessions = >[];
+  final startedSessions = List.empty(growable: true);
   Map<String, dynamic>? fakeWidgetStart;
 
   setUp(() {
