@@ -53,11 +53,17 @@ jobs:
           fi
 
       - name: Restore Release Keystore (if configured in Secrets)
-        if: ${{ secrets.MASAR_KEYSTORE_BASE64 != '' && secrets.MASAR_KEY_PROPERTIES != '' }}
         working-directory: ${{ steps.dir.outputs.path }}
+        env:
+          MASAR_KEYSTORE_BASE64: ${{ secrets.MASAR_KEYSTORE_BASE64 }}
+          MASAR_KEY_PROPERTIES: ${{ secrets.MASAR_KEY_PROPERTIES }}
         run: |
-          echo "${{ secrets.MASAR_KEYSTORE_BASE64 }}" | base64 -d > android/app/release-keystore.jks
-          printf "%s\n" "${{ secrets.MASAR_KEY_PROPERTIES }}" > android/key.properties
+          if [ -n "$MASAR_KEYSTORE_BASE64" ] && [ -n "$MASAR_KEY_PROPERTIES" ]; then
+            echo "$MASAR_KEYSTORE_BASE64" | base64 -d > android/app/release-keystore.jks
+            printf "%s\n" "$MASAR_KEY_PROPERTIES" > android/key.properties
+          else
+            echo "No release keystore secrets configured; building with debug signing."
+          fi
 
       - name: Install dependencies
         working-directory: ${{ steps.dir.outputs.path }}
