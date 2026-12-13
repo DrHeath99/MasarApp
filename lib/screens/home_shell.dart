@@ -1189,8 +1189,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         Padding(
           padding: const EdgeInsets.fromLTRB(14, 10, 10, 0),
           child: Row(children: [
-            _statusPill(),
-            const SizedBox(width: 8),
+            Flexible(child: _statusPill()),
+            const SizedBox(width: 6),
             Expanded(
               child: ActionChip(
                 avatar: Icon(Icons.auto_awesome_rounded, size: 15, color: ink),

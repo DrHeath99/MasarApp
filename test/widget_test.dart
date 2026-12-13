@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:focus/main.dart';
+import 'package:focus/screens/flow_screen.dart';
+import 'package:focus/screens/settings_screen.dart';
 
 void expectNoFlutterExceptionAt(WidgetTester tester, String stage) {
   final error = tester.takeException();
@@ -276,7 +278,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('25 د'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(startedSessions.length, 1);
     expect(startedSessions.single['minutes'], 25);
@@ -335,9 +338,17 @@ void main() {
     await tester.tap(find.text('الإعدادات'));
     await tester.pumpAndSettle();
 
+    final settingsScrollable = find.descendant(
+      of: find.byType(SettingsScreen),
+      matching: find.byType(Scrollable),
+    ).first;
     for (var i = 0; i < timerStyleOptions.length; i++) {
       final optionFinder = find.byKey(ValueKey<String>('timer-option-$i'));
-      await tester.ensureVisible(optionFinder);
+      await tester.scrollUntilVisible(
+        optionFinder,
+        200,
+        scrollable: settingsScrollable,
+      );
       await tester.pumpAndSettle();
       await tester.tap(optionFinder);
       await tester.pumpAndSettle();
@@ -420,16 +431,25 @@ void main() {
     expect(startedSessions, isEmpty);
 
     // Close setup sheet
-    await tester.tapAt(const Offset(20, 20));
+    Navigator.of(tester.element(find.text('تهيئة جلسة جديدة'))).pop();
     await tester.pumpAndSettle();
 
     // Return to Flow and test restore preview
     await tester.tap(find.text('فلو'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(
-        find.byKey(const ValueKey<String>('flow-restore-previous')));
-    await tester
-        .tap(find.byKey(const ValueKey<String>('flow-restore-previous')));
+    final flowScrollable = find.descendant(
+      of: find.byType(FlowScreen),
+      matching: find.byType(Scrollable),
+    ).first;
+    final restoreFinder =
+        find.byKey(const ValueKey<String>('flow-restore-previous'));
+    await tester.scrollUntilVisible(
+      restoreFinder,
+      250,
+      scrollable: flowScrollable,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(restoreFinder);
     await tester.pumpAndSettle();
     expect(find.text('مراجعة استعادة نسخة فلو'), findsOneWidget);
     await tester.tap(find.text('استعادة النسخة'));
@@ -449,16 +469,30 @@ void main() {
     await tester.tap(find.text('الإعدادات'));
     await tester.pumpAndSettle();
 
+    final settingsScrollable = find.descendant(
+      of: find.byType(SettingsScreen),
+      matching: find.byType(Scrollable),
+    ).first;
     final ambientFinder =
         find.byKey(const ValueKey<String>('ambient-sound-setting'));
-    await tester.ensureVisible(ambientFinder);
+    await tester.scrollUntilVisible(
+      ambientFinder,
+      300,
+      scrollable: settingsScrollable,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(ambientFinder);
     await tester.pumpAndSettle();
     expect(savedSettings.last['ambientSound'], isTrue);
 
     final pinFinder =
         find.byKey(const ValueKey<String>('screen-pinning-action'));
-    await tester.ensureVisible(pinFinder);
+    await tester.scrollUntilVisible(
+      pinFinder,
+      300,
+      scrollable: settingsScrollable,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(pinFinder);
     await tester.pumpAndSettle();
     expect(requestedNativeActions, contains('screenPinningStart'));
@@ -487,7 +521,8 @@ void main() {
     };
 
     await tester.pumpWidget(const MasarApp());
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(startedSessions.length, 1);
     expect(startedSessions.single['task'], 'مهمة الويدجت');

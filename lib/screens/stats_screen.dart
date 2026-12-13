@@ -33,7 +33,8 @@ class StatsScreen extends StatelessWidget {
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 10,
           crossAxisSpacing: 10,
-          childAspectRatio: 1.55,
+          childAspectRatio:
+              MediaQuery.textScalerOf(context).scale(12) >= 18 ? 1.15 : 1.55,
           children: [
             _kpiCard(
               icon: Icons.today_rounded,
