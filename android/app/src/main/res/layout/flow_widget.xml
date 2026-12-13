@@ -22,7 +22,7 @@
             android:textColor="#54685D" android:textSize="11sp" android:textDirection="locale" />
         <Button android:id="@+id/widget_action" android:layout_width="wrap_content" android:layout_height="40dp"
             android:minHeight="40dp" android:layout_marginStart="8dp" android:paddingStart="12dp" android:paddingEnd="12dp"
-            android:allCaps="false" android:text="افتح مسار" android:textColor="#1D3328" android:textSize="12sp"
+            android:textAllCaps="false" android:text="افتح مسار" android:textColor="#1D3328" android:textSize="12sp"
             android:backgroundTint="#DDF2C4" />
     </LinearLayout>
 </LinearLayout>
