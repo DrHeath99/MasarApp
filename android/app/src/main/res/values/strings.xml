@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="flow_widget_name">مسار | فلو اليوم</string>
+    <string name="flow_widget_description">يعرض المهمة الحالية أو التالية من خطة فلو المحفوظة محليًا</string>
+</resources>

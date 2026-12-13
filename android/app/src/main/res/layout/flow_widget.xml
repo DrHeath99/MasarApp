@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:layoutDirection="rtl" android:padding="12dp"
+    android:background="@drawable/flow_widget_background">
+    <TextView android:id="@+id/widget_header" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="@string/flow_widget_name" android:textColor="#3F6756" android:textSize="12sp"
+        android:fontFamily="sans-serif-medium" android:textDirection="locale" />
+    <TextView android:id="@+id/widget_task" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="3dp" android:maxLines="1" android:ellipsize="end" android:text="خطة فلو"
+        android:textColor="#1E302A" android:textSize="17sp" android:fontFamily="sans-serif-medium" android:textDirection="locale" />
+    <TextView android:id="@+id/widget_status" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="2dp" android:maxLines="1" android:ellipsize="end" android:text="خطة فلو اليومية"
+        android:textColor="#4B665B" android:textSize="12sp" android:textDirection="locale" />
+    <ProgressBar android:id="@+id/widget_progress" style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent" android:layout_height="4dp" android:layout_marginTop="7dp"
+        android:max="100" android:progress="0" android:progressTint="#4C8B6E" android:progressBackgroundTint="#D8E5DB" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp"
+        android:gravity="center_vertical" android:orientation="horizontal">
+        <TextView android:id="@+id/widget_steps" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:maxLines="1" android:ellipsize="end" android:text="افتح التطبيق"
+            android:textColor="#54685D" android:textSize="11sp" android:textDirection="locale" />
+        <Button android:id="@+id/widget_action" android:layout_width="wrap_content" android:layout_height="40dp"
+            android:minHeight="40dp" android:layout_marginStart="8dp" android:paddingStart="12dp" android:paddingEnd="12dp"
+            android:allCaps="false" android:text="افتح مسار" android:textColor="#1D3328" android:textSize="12sp"
+            android:backgroundTint="#DDF2C4" />
+    </LinearLayout>
+</LinearLayout>

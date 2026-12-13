@@ -1,0 +1,14 @@
+Masar ambient audio source and rights
+
+Bundled file: rain_ambience.ogg
+Title shown by the source: Rain (1).ogg
+Artist shown by Wikimedia Commons: ezwa
+Description/source record: PDSounds record 682; the Commons page says the author released the recording into the public domain.
+Source page: https://commons.wikimedia.org/wiki/File:Rain_(1).ogg
+Original downloadable file: https://upload.wikimedia.org/wikipedia/commons/0/0e/Rain_%281%29.ogg
+License shown on the individual source page: Public domain, with a fallback grant for any purpose where public-domain dedication is not legally possible.
+CC0 deed: https://creativecommons.org/publicdomain/zero/1.0/
+
+The source page identifies the file as Ogg Vorbis, 45 seconds, 104 kbps, and about 572 KB. The downloaded asset is bundled unchanged; its downloaded size is 585522 bytes and SHA-256 is 31efcbe952a3989a9276774e2d7be61a2dc98fdd785a94d1435fc19cda9a84d1. The source page states that the recording may be used without conditions; credit is included here for provenance, though attribution is not required under CC0/public-domain release.
+
+The asset is offline and local. The app does not download or stream audio at runtime. It is disabled by default and starts only when the user enables it and starts or resumes a focus session.
