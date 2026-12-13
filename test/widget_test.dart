@@ -23,9 +23,9 @@ void main() {
   String? fakeLocalFlowBackup;
   final exportedFlowFiles = <String>[];
   final savedFlowData = <String>[];
-  final savedSettings = <Map<String, dynamic>>[];
+  final savedSettings = >[];
   final requestedNativeActions = <String>[];
-  final startedSessions = <Map<String, dynamic>>[];
+  final startedSessions = >[];
   Map<String, dynamic>? fakeWidgetStart;
 
   setUp(() {
@@ -521,8 +521,9 @@ void main() {
     };
 
     await tester.pumpWidget(const MasarApp());
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
 
     expect(startedSessions.length, 1);
     expect(startedSessions.single['task'], 'مهمة الويدجت');
