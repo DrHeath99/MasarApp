@@ -563,7 +563,8 @@ class TimerShapePainter extends CustomPainter {
     final minDim = math.min(size.width, size.height);
     final t = ambientPhase * math.pi * 2;
 
-    void drawRing3D(double radius, double rx, double ry, Color col, double progressArc) {
+    void drawRingHalf(double radius, double rx, double ry, Color col,
+        double progressArc, bool frontHalf) {
       const steps = 48;
       final points = <Vec3>[];
       for (var i = 0; i <= steps; i++) {
@@ -574,15 +575,14 @@ class TimerShapePainter extends CustomPainter {
         points.add(v);
       }
       for (var i = 0; i < steps; i++) {
-        final frac = i / steps;
-        final isActive = frac <= progressArc;
         final v0 = points[i], v1 = points[i + 1];
-        final depth = (v0.z + v1.z) * 0.5;
-        final isFront = depth <= 0;
+        final isFront = (v0.z + v1.z) * 0.5 <= 0;
+        if (isFront != frontHalf) continue;
+        final isActive = (i / steps) <= progressArc;
         final p0 = projectPoint3D(v0, size, scale: 1.0);
         final p1 = projectPoint3D(v1, size, scale: 1.0);
         final alpha = isActive
-            ? (isFront ? 240 : 105)
+            ? (isFront ? 240 : 100)
             : (isFront ? 70 : 28);
         canvas.drawLine(
           p0,
@@ -595,9 +595,9 @@ class TimerShapePainter extends CustomPainter {
       }
     }
 
-    drawRing3D(1.05, 0.55 + t, 0.25 + t * 0.5, green, p);
-    drawRing3D(0.80, -0.45 + t * 0.7, 0.85 - t, lime, math.min(1.0, p * 1.15));
-    drawRing3D(0.55, 1.1 - t * 0.8, 0.35 + t * 1.2, gold, p);
+    drawRingHalf(1.05, 0.55 + t, 0.25 + t * 0.5, green, p, false);
+    drawRingHalf(0.80, -0.45 + t * 0.7, 0.85 - t, lime, math.min(1.0, p * 1.15), false);
+    drawRingHalf(0.55, 1.1 - t * 0.8, 0.35 + t * 1.2, gold, p, false);
 
     // Central 3D shaded orb
     final pulse = 1.0 + heartbeatPulseEnvelope(beatPhase) * 0.14;
@@ -618,6 +618,10 @@ class TimerShapePainter extends CustomPainter {
           stops: const [0.0, 0.45, 1.0],
         ).createShader(coreRect),
     );
+
+    drawRingHalf(1.05, 0.55 + t, 0.25 + t * 0.5, green, p, true);
+    drawRingHalf(0.80, -0.45 + t * 0.7, 0.85 - t, lime, math.min(1.0, p * 1.15), true);
+    drawRingHalf(0.55, 1.1 - t * 0.8, 0.35 + t * 1.2, gold, p, true);
   }
 
   /// Style 17: 3D Volumetric Glass Hourglass with perspective ellipses & particles.

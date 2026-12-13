@@ -82,7 +82,10 @@ public class SessionService extends Service {
     private final Runnable finishTone = () -> {
         if (tone != null) tone.stopTone();
         abandonToneFocus();
-        if (ambientShouldPlay()) syncAmbientPlayback();
+        if (ambientShouldPlay()) {
+            setAmbientVolume(AMBIENT_VOLUME);
+            syncAmbientPlayback();
+        }
     };
 
     private final Runnable pulse = new Runnable() {
@@ -289,7 +292,11 @@ public class SessionService extends Service {
             if (tone == null) return;
             boolean shareAmbientFocus = ambientShouldPlay() && ambientFocusRequested && ambientFocused;
             if (shareAmbientFocus) {
-                pauseAmbientPlayer();
+                if (milliseconds <= 120) {
+                    setAmbientVolume(0.06f);
+                } else {
+                    pauseAmbientPlayer();
+                }
             } else if (!requestToneFocus()) {
                 if (ambientShouldPlay()) syncAmbientPlayback();
                 return;
@@ -300,11 +307,17 @@ public class SessionService extends Service {
                 handler.postDelayed(finishTone, Math.max(0, milliseconds) + 100L);
             } else {
                 abandonToneFocus();
-                if (ambientShouldPlay()) syncAmbientPlayback();
+                if (ambientShouldPlay()) {
+                    setAmbientVolume(AMBIENT_VOLUME);
+                    syncAmbientPlayback();
+                }
             }
         } catch (Exception ignored) {
             stopSound();
-            if (ambientShouldPlay()) syncAmbientPlayback();
+            if (ambientShouldPlay()) {
+                setAmbientVolume(AMBIENT_VOLUME);
+                syncAmbientPlayback();
+            }
         }
     }
 

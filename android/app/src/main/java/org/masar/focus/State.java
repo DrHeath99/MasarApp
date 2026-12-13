@@ -49,6 +49,14 @@ public final class State {
     public static synchronized void start(
             Context c, String task, long duration, String firstStep, String resumeNote) {
         if (duration <= 0) throw new IllegalArgumentException("duration must be positive");
+        int current = status(c);
+        if (current == RUNNING || current == PAUSED) {
+            long prevTotal = prefs(c).getLong("total", 0L);
+            long elapsed = Math.max(0L, prevTotal - left(c));
+            if (elapsed >= 60000L) {
+                appendRecord(c, false, elapsed);
+            }
+        }
         long nowE = SystemClock.elapsedRealtime();
         long nowW = System.currentTimeMillis();
         prefs(c).edit()
@@ -111,7 +119,7 @@ public final class State {
             rec.put("timestampMs", System.currentTimeMillis());
             records.put(rec);
             while (records.length() > 100) records.remove(0);
-            p.edit().putString("sessionRecords", records.toString()).apply();
+            p.edit().putString("sessionRecords", records.toString()).commit();
         } catch (Exception ignored) {}
     }
 
@@ -124,7 +132,7 @@ public final class State {
                 JSONArray history = new JSONArray(p.getString("sessionHistory", "[]"));
                 history.put(Math.max(1L, total / 60000L));
                 while (history.length() > 20) history.remove(0);
-                p.edit().putString("sessionHistory", history.toString()).apply();
+                p.edit().putString("sessionHistory", history.toString()).commit();
             }
         } catch (Exception ignored) {}
         appendRecord(c, true, total);
@@ -149,6 +157,8 @@ public final class State {
                 .putString("firstStep", "")
                 .putString("resumeNote", "")
                 .remove("interruptStart")
+                .putInt("interruptions", 0)
+                .putLong("interruptedMillis", 0L)
                 .putLong("startElapsed", 0L)
                 .putLong("startWall", 0L)
                 .putLong("deadlineWall", 0L)

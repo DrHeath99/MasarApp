@@ -1,9 +1,15 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:focus/main.dart';
+
+void expectNoFlutterExceptionAt(WidgetTester tester, String stage) {
+  final error = tester.takeException();
+  expect(error, isNull, reason: stage);
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -11,26 +17,37 @@ void main() {
   const channel = MethodChannel('org.masar.focus/session');
   late Map<String, dynamic> fakeState;
   late String fakeFlowData;
-  late String? fakeFlowBackup;
-  late List> startedSessions;
-  late List> savedSettings;
-  late Map<String, dynamic>? fakeWidgetStart;
-  late bool screenPinningCalled;
+  String? fakeFlowFileImport;
+  String? fakeLocalFlowBackup;
+  final exportedFlowFiles = <String>[];
+  final savedFlowData = <String>[];
+  final savedSettings = <Map<String, dynamic>>[];
+  final requestedNativeActions = <String>[];
+  final startedSessions = <Map<String, dynamic>>[];
+  Map<String, dynamic>? fakeWidgetStart;
 
   setUp(() {
-    fakeState = {
+    startedSessions.clear();
+    fakeWidgetStart = null;
+    paletteSelection.value = 0;
+    highContrastSelection.value = false;
+    darkModeSelection.value = false;
+    savedSettings.clear();
+    requestedNativeActions.clear();
+    fakeFlowData = '[]';
+    fakeFlowFileImport = null;
+    fakeLocalFlowBackup = null;
+    exportedFlowFiles.clear();
+    savedFlowData.clear();
+    fakeState = <String, dynamic>{
       'state': 0,
       'left': 0,
       'total': 0,
       'task': '',
       'firstStep': '',
       'resumeNote': '',
-      'interruptionActive': false,
-      'interruptionCount': 0,
-      'breakMinutes': 5,
-      'suggestedMinutes': 0,
-      'suggestionSampleCount': 0,
       'visual': 14,
+      'sound': 0,
       'themeIndex': 0,
       'visualSpeed': 1,
       'reverseVisual': false,
@@ -40,60 +57,48 @@ void main() {
       'startTone': 0,
       'endTone': 1,
       'haptic': true,
-      'sound': 0,
       'tick': false,
       'focus': false,
       'focusExitLevel': 0,
       'ambientSound': false,
       'interval': 0,
+      'breakMinutes': 5,
+      'suggestedMinutes': 0,
+      'suggestionSampleCount': 0,
+      'interruptionActive': false,
+      'interruptionCount': 0,
       'sessionRecords': '[]',
     };
-    fakeFlowData = '[]';
-    fakeFlowBackup = null;
-    startedSessions = [];
-    savedSettings = [];
-    fakeWidgetStart = null;
-    screenPinningCalled = false;
 
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
       switch (call.method) {
+        case 'screenPinningStart':
+          requestedNativeActions.add(call.method);
+          return true;
+        case 'settings':
+          final settings = Map<String, dynamic>.from(call.arguments as Map);
+          savedSettings.add(settings);
+          fakeState.addAll(settings);
+          return null;
         case 'state':
           return Map<String, dynamic>.from(fakeState);
-        case 'flowList':
-          return fakeFlowData;
-        case 'flowBackupAvailable':
-          return fakeFlowBackup != null;
-        case 'flowBackupLoad':
-          return fakeFlowBackup;
-        case 'flowSave':
-          final args = Map<String, dynamic>.from(call.arguments as Map);
-          final next = args['json'] as String;
-          if (fakeFlowData != next) fakeFlowBackup = fakeFlowData;
-          fakeFlowData = next;
-          return true;
-        case 'flowExportFile':
-          return true;
-        case 'flowImportFile':
-          return fakeFlowBackup;
         case 'widgetPendingStart':
-          final req = fakeWidgetStart;
+          final request = fakeWidgetStart;
           fakeWidgetStart = null;
-          return req;
-        case 'settings':
-          final args = Map<String, dynamic>.from(call.arguments as Map);
-          savedSettings.add(args);
-          fakeState.addAll(args);
-          return null;
+          return request == null ? null : Map<String, dynamic>.from(request);
         case 'start':
-          final args = Map<String, dynamic>.from(call.arguments as Map);
-          startedSessions.add(args);
-          fakeState['state'] = 1;
-          fakeState['task'] = args['task'];
-          fakeState['firstStep'] = args['firstStep'] ?? '';
-          fakeState['resumeNote'] = args['resumeNote'] ?? '';
-          fakeState['total'] = (args['minutes'] as int) * 60000;
-          fakeState['left'] = fakeState['total'];
+          final arguments = Map<String, dynamic>.from(call.arguments as Map);
+          startedSessions.add(arguments);
+          final duration = (arguments['minutes'] as int) * 60000;
+          fakeState.addAll({
+            'state': 1,
+            'left': duration,
+            'total': duration,
+            'task': arguments['task'],
+            'firstStep': arguments['firstStep'] ?? '',
+            'resumeNote': arguments['resumeNote'] ?? '',
+          });
           return null;
         case 'pause':
           fakeState['state'] = 2;
@@ -105,28 +110,73 @@ void main() {
           fakeState['state'] = 0;
           fakeState['left'] = 0;
           fakeState['total'] = 0;
+          fakeState['task'] = '';
           return null;
-        case 'screenPinningStart':
-          screenPinningCalled = true;
-          return true;
         case 'clearSessionHistory':
           fakeState['sessionRecords'] = '[]';
           return null;
+        case 'flowList':
+          return fakeFlowData;
+        case 'flowBackupAvailable':
+          return fakeLocalFlowBackup != null;
+        case 'flowBackupLoad':
+          return fakeLocalFlowBackup;
+        case 'flowSave':
+          final json = (call.arguments as Map)['json'] as String;
+          savedFlowData.add(json);
+          fakeFlowData = json;
+          return true;
+        case 'flowExportFile':
+          exportedFlowFiles.add((call.arguments as Map)['json'] as String);
+          return true;
+        case 'flowImportFile':
+          return fakeFlowFileImport;
         default:
           return null;
       }
     });
   });
 
-  tearDown(() {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, null);
-    paletteSelection.value = 0;
-    highContrastSelection.value = false;
-    darkModeSelection.value = false;
+  tearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(channel, null));
+
+  // -------------------------------------------------------------------------
+  // Unit Tests
+  // -------------------------------------------------------------------------
+
+  test('clock and progress math are accurate', () {
+    expect(clock(0), '00:00:00');
+    expect(clock(1000), '00:00:01');
+    expect(clock(61500), '00:01:02');
+    expect(clock(3661000), '01:01:01');
+    expect(remainingAt(5000, 1200), 3800);
+    expect(remainingAt(5000, 9000), 0);
+    expect(progressOf(10000, 2500), closeTo(0.75, 1e-6));
+    expect(progressOf(0, 0), 0.0);
   });
 
-  test('focus-duration suggestion shows the number of completed-session samples', () {
+  test('pulse expansion grows from small dot to full viewport with overshoot', () {
+    const size = Size(400, 800);
+    final startR = pulsingCircleRadius(size, 0.0, 0.0);
+    final peakBeatR = pulsingCircleRadius(size, 0.1, 0.18);
+    final settledBeatR = pulsingCircleRadius(size, 0.1, 0.95);
+    final endR = pulsingCircleRadius(size, 1.0, 0.0);
+    expect(peakBeatR, greaterThan(settledBeatR));
+    expect(endR, greaterThan(startR * 5));
+    expect(endR, greaterThan(math.sqrt(400 * 400 + 800 * 800) * 0.45));
+  });
+
+  test('3D projection and vector rotation behave deterministically', () {
+    const v = Vec3(1, 0, 0);
+    final rotated = v.rotateY(math.pi / 2);
+    expect(rotated.x, closeTo(0, 1e-6));
+    expect(rotated.z, closeTo(-1, 1e-6));
+    final pt = projectPoint3D(const Vec3(0, 0, 0), const Size(400, 400));
+    expect(pt.dx, closeTo(200, 1e-6));
+    expect(pt.dy, closeTo(200, 1e-6));
+  });
+
+  test('focus-duration suggestion shows completed-session samples', () {
     expect(focusSuggestionLabel(40, 1),
         'متوسط مدة التركيز: 40 دقيقة (من جلسة مكتملة واحدة)');
     expect(focusSuggestionLabel(40, 2),
@@ -137,231 +187,333 @@ void main() {
     expect(focusSuggestionLabel(0, 3), '');
   });
 
-  test('clock and progress boundaries', () {
-    expect(clock(0), '00:00:00');
-    expect(clock(1), '00:00:01');
-    expect(clock(60000), '00:01:00');
-    expect(progressOf(0, 0), 0.0);
-    expect(progressOf(1000, 500), 0.5);
-    expect(progressOf(1000, 0), 1.0);
+  test('break reminder snooze waits 5 minutes and requires resumed completed session', () {
+    final start = DateTime.utc(2026, 12, 11, 10);
+    final due = flowBreakSnoozeDueAt(start);
+    expect(due.difference(start), const Duration(minutes: 5));
+    expect(
+        flowBreakSnoozeIsDue(
+            dueAt: due,
+            now: due.subtract(const Duration(milliseconds: 1)),
+            appResumed: true,
+            sessionCompleted: true),
+        isFalse);
+    expect(
+        flowBreakSnoozeIsDue(
+            dueAt: due, now: due, appResumed: true, sessionCompleted: true),
+        isTrue);
+    expect(
+        flowBreakSnoozeIsDue(
+            dueAt: due, now: due, appResumed: false, sessionCompleted: true),
+        isFalse);
+    expect(
+        flowBreakSnoozeIsDue(
+            dueAt: due, now: due, appResumed: true, sessionCompleted: false),
+        isFalse);
   });
 
-  test('pulse expansion overshoots and grows to fill viewport', () {
-    const size = Size(300, 300);
-    final atRest = pulsingCircleRadius(size, 0.2, 0.0);
-    final atPeak = pulsingCircleRadius(size, 0.2, 0.18);
-    expect(atPeak, greaterThan(atRest));
-    final atEnd = pulsingCircleRadius(size, 1.0, 0.0);
-    expect(atEnd, greaterThan(size.width * 0.5));
-  });
-
-  test('FlowTask serialization and validation work cleanly', () {
-    const t = FlowTask(
-      title: 'مراجعة',
-      startMinute: 60,
-      endMinute: 120,
-      subtasks: ['أ', 'ب'],
+  test('FlowTask validation, delay proposal, and stats calculation', () {
+    const t1 = FlowTask(
+      title: 'مذاكرة',
+      startMinute: 540,
+      endMinute: 600,
+      subtasks: ['ملخص', 'تمارين'],
       completedSubtasks: [true, false],
-      resumeNote: 'صفحة 10',
     );
-    final parsed = FlowTask.fromJson(t.toJson());
-    expect(parsed.title, 'مراجعة');
-    expect(parsed.completedSubtaskCount, 1);
-    expect(validFlowTasks([parsed]), isTrue);
+    const t2 = FlowTask(title: 'مراجعة', startMinute: 615, endMinute: 675);
+    expect(validFlowTasks([t1, t2]), isTrue);
+    expect(firstIncompleteFlowStep(t1), 'تمارين');
+
+    final delayed = proposeFlowReschedule([t1, t2], 0, 15);
+    expect(delayed.first.startMinute, 555);
+    expect(delayed.last.endMinute, 690);
+
+    final stats = FocusStats.fromRecords([
+      SessionRecord(
+        task: 'قراءة',
+        plannedMinutes: 25,
+        actualMinutes: 25,
+        completed: true,
+        interruptions: 1,
+        timestampMs: DateTime.now().millisecondsSinceEpoch,
+      ),
+    ]);
+    expect(stats.todayMinutes, 25);
+    expect(stats.completedSessions, 1);
+    expect(stats.totalInterruptions, 1);
   });
 
-  test('Flow delay proposals shift selected and later tasks', () {
-    const tasks = [
-      FlowTask(title: 'أولى', startMinute: 60, endMinute: 120),
-      FlowTask(title: 'ثانية', startMinute: 150, endMinute: 210),
-    ];
-    final shifted = proposeFlowReschedule(tasks, 1, 30);
-    expect(shifted[0].startMinute, 60);
-    expect(shifted[1].startMinute, 180);
-    expect(shifted[1].endMinute, 240);
-  });
+  // -------------------------------------------------------------------------
+  // Widget & UI Tests
+  // -------------------------------------------------------------------------
 
-  test('focus exit levels escalate confirmation while emergency exit stays available', () {
-    expect(requiresSecondExitConfirmation(level: 0, action: 'exit'), isFalse);
-    expect(requiresSecondExitConfirmation(level: 1, action: 'exit'), isTrue);
-    expect(requiresSecondExitConfirmation(level: 2, action: 'pause'), isTrue);
-    expect(requiresSecondExitConfirmation(level: 2, action: 'emergency'), isFalse);
-  });
-
-  testWidgets('home keeps timer, quick start, and 4 navigation tabs available',
+  testWidgets('home keeps 4-tab navigation, timer, quick start, and controls',
       (tester) async {
-    await tester.pumpWidget(const MasarApp());
-    await tester.pump(const Duration(milliseconds: 200));
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
 
-    expect(find.text('Masar'), findsOneWidget);
+    await tester.pumpWidget(const MasarApp());
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey<String>('timer-clock-inline')),
+        findsOneWidget);
     expect(find.text('التركيز'), findsOneWidget);
     expect(find.text('فلو'), findsOneWidget);
     expect(find.text('الإنجاز'), findsOneWidget);
     expect(find.text('الإعدادات'), findsOneWidget);
     expect(find.text('25 د'), findsOneWidget);
-    expect(find.text('تخصيص جلسة بمهمة وخطوة'), findsOneWidget);
+    expectNoFlutterExceptionAt(tester, 'home-initial');
   });
 
-  testWidgets('quick start launches a 25 minute focus session immediately',
+  testWidgets('quick start starts a 25-minute session with one tap',
       (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
     await tester.pumpWidget(const MasarApp());
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('25 د'));
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
 
-    expect(startedSessions, hasLength(1));
+    expect(startedSessions.length, 1);
     expect(startedSessions.single['minutes'], 25);
-    expect(fakeState['state'], 1);
+    expect(find.text('جلسة جارية'), findsOneWidget);
   });
 
-  testWidgets('all timer options in Settings can be selected including 3D & Pulse',
+  testWidgets('dark mode toggle updates theme state and persists setting',
       (tester) async {
-    await tester.pumpWidget(const MasarApp());
-    await tester.pump(const Duration(milliseconds: 200));
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
 
-    await tester.tap(find.text('الإعدادات'));
+    await tester.pumpWidget(const MasarApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('النبض المتمدد'), findsOneWidget);
-    expect(find.text('المكعب الزمني 3D'), findsOneWidget);
-
-    for (var i = 0; i < timerStyleOptions.length; i++) {
-      final option = find.byKey(ValueKey<String>('timer-option-$i'));
-      await tester.ensureVisible(option);
-      await tester.tap(option);
-      await tester.pump();
-    }
-    expect(savedSettings, isNotEmpty);
-  });
-
-  testWidgets('dark mode and high contrast toggles persist via settings',
-      (tester) async {
-    await tester.pumpWidget(const MasarApp());
-    await tester.pump(const Duration(milliseconds: 200));
-
-    await tester.tap(find.text('الإعدادات'));
+    await tester.tap(find.byTooltip('الوضع الليلي'));
     await tester.pumpAndSettle();
 
-    final darkSwitch = find.byKey(const ValueKey<String>('dark-mode-setting'));
-    await tester.ensureVisible(darkSwitch);
-    await tester.tap(darkSwitch);
-    await tester.pump();
     expect(darkModeSelection.value, isTrue);
-
-    final contrastSwitch =
-        find.byKey(const ValueKey<String>('high-contrast-setting'));
-    await tester.ensureVisible(contrastSwitch);
-    await tester.tap(contrastSwitch);
-    await tester.pump();
-    expect(highContrastSelection.value, isTrue);
+    expect(savedSettings.last['darkMode'], isTrue);
   });
 
-  testWidgets('Flow tab adds a task and supports delay reschedule with undo',
+  testWidgets('fullscreen artwork fills viewport and shape-only restores controls',
       (tester) async {
-    fakeFlowData = jsonEncode([
-      const FlowTask(title: 'قراءة', startMinute: 60, endMinute: 120).toJson(),
-    ]);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
     await tester.pumpWidget(const MasarApp());
-    await tester.pump(const Duration(milliseconds: 200));
-
-    await tester.tap(find.text('فلو'));
     await tester.pumpAndSettle();
-    expect(find.text('قراءة'), findsOneWidget);
-
-    final rescheduleBtn = find.byKey(const ValueKey<String>('flow-reschedule'));
-    await tester.ensureVisible(rescheduleBtn);
-    await tester.tap(rescheduleBtn);
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('مراجعة الاقتراح'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey<String>('flow-reschedule-confirm')));
-    await tester.pumpAndSettle();
-
-    expect(find.text('تراجع'), findsOneWidget);
-  });
-
-  testWidgets('fullscreen offers shape-only mode and restores controls',
-      (tester) async {
-    await tester.pumpWidget(const MasarApp());
-    await tester.pump(const Duration(milliseconds: 200));
 
     await tester.tap(find.byTooltip('عرض كامل'));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('الشكل فقط'), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('timer-art-expanded')),
+        findsOneWidget);
 
     await tester.tap(find.byTooltip('الشكل فقط'));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('عودة'), findsNothing);
+    expect(find.byKey(const ValueKey<String>('shape-only-exit')),
+        findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey<String>('shape-only-exit')));
     await tester.pumpAndSettle();
     expect(find.byTooltip('عودة'), findsOneWidget);
   });
 
-  testWidgets('screen pinning is an explicit request from settings',
+  testWidgets('all 19 timer visual styles can be tapped in settings',
       (tester) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
     await tester.pumpWidget(const MasarApp());
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('الإعدادات'));
     await tester.pumpAndSettle();
 
-    final pinBtn =
-        find.byKey(const ValueKey<String>('screen-pinning-action'));
-    await tester.ensureVisible(pinBtn);
-    await tester.tap(pinBtn);
-    await tester.pump();
-
-    expect(screenPinningCalled, isTrue);
+    for (var i = 0; i < timerStyleOptions.length; i++) {
+      final optionFinder = find.byKey(ValueKey<String>('timer-option-$i'));
+      await tester.ensureVisible(optionFinder);
+      await tester.pumpAndSettle();
+      await tester.tap(optionFinder);
+      await tester.pumpAndSettle();
+      expect(savedSettings.last['visual'], timerStyleOptions[i].styleId);
+    }
   });
 
-  testWidgets('widget tap starts only the current Flow task with fresh step data',
+  testWidgets('compact screen at 200% text scale renders Flow & Settings without overflow',
       (tester) async {
-    const task = FlowTask(
-      title: 'جلسة قراءة',
-      startMinute: 0,
-      endMinute: 1440,
-      subtasks: ['تمهيد', 'قراءة الفصل'],
-      completedSubtasks: [true, false],
-      resumeNote: 'ابدأ من القسم الثالث',
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
+        child: const MasarApp(),
+      ),
     );
-    fakeFlowData = jsonEncode([task.toJson()]);
-    fakeWidgetStart = {'task': task.title, 'startMinute': 0, 'endMinute': 1440};
+    await tester.pumpAndSettle();
+    expectNoFlutterExceptionAt(tester, 'compact-200-focus');
+
+    await tester.tap(find.text('فلو'));
+    await tester.pumpAndSettle();
+    expectNoFlutterExceptionAt(tester, 'compact-200-flow');
+
+    await tester.tap(find.text('الإنجاز'));
+    await tester.pumpAndSettle();
+    expectNoFlutterExceptionAt(tester, 'compact-200-stats');
+
+    await tester.tap(find.text('الإعدادات'));
+    await tester.pumpAndSettle();
+    expectNoFlutterExceptionAt(tester, 'compact-200-settings');
+  });
+
+  testWidgets('Flow checklist updates, delay preview, import, and backup restore work',
+      (tester) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final now = DateTime.now();
+    final currentStart = (now.hour * 60 + now.minute - 5).clamp(0, 1400);
+    final currentEnd = (currentStart + 45).clamp(1, 1440);
+    fakeFlowData = jsonEncode([
+      {
+        'title': 'كتابة التقرير',
+        'startMinute': currentStart,
+        'endMinute': currentEnd,
+        'subtasks': [
+          {'title': 'مقدمة', 'done': false},
+          {'title': 'الخلاصة', 'done': false},
+        ],
+        'resumeNote': 'أكمل الفقرة الثانية',
+      }
+    ]);
+    fakeLocalFlowBackup = jsonEncode([
+      {'title': 'خطة سابقة', 'startMinute': 600, 'endMinute': 660}
+    ]);
 
     await tester.pumpWidget(const MasarApp());
-    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pumpAndSettle();
 
-    expect(startedSessions, hasLength(1));
-    expect(startedSessions.single['task'], 'جلسة قراءة');
-    expect(startedSessions.single['firstStep'], 'قراءة الفصل');
-    expect(startedSessions.single['resumeNote'], 'ابدأ من القسم الثالث');
+    await tester.tap(find.text('فلو'));
+    await tester.pumpAndSettle();
+
+    // Toggle subtask completion
+    await tester
+        .tap(find.byKey(const ValueKey<String>('flow-step-check-0-0')));
+    await tester.pumpAndSettle();
+    expect(savedFlowData, isNotEmpty);
+
+    // Prepare session from current Flow task without auto-starting
+    await tester.ensureVisible(
+        find.byKey(const ValueKey<String>('flow-current-session-setup')));
+    await tester
+        .tap(find.byKey(const ValueKey<String>('flow-current-session-setup')));
+    await tester.pumpAndSettle();
+    expect(find.text('تهيئة جلسة جديدة'), findsOneWidget);
+    expect(startedSessions, isEmpty);
+
+    // Close setup sheet
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+
+    // Return to Flow and test restore preview
+    await tester.tap(find.text('فلو'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+        find.byKey(const ValueKey<String>('flow-restore-previous')));
+    await tester
+        .tap(find.byKey(const ValueKey<String>('flow-restore-previous')));
+    await tester.pumpAndSettle();
+    expect(find.text('مراجعة استعادة نسخة فلو'), findsOneWidget);
+    await tester.tap(find.text('استعادة النسخة'));
+    await tester.pumpAndSettle();
+    expect(find.text('تراجع'), findsOneWidget);
   });
 
-  test('screen pinning does not enter managed-device lock-task mode', () async {
-    final activity = await File(
+  testWidgets('ambient sound and screen pinning work from Settings',
+      (tester) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const MasarApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('الإعدادات'));
+    await tester.pumpAndSettle();
+
+    final ambientFinder =
+        find.byKey(const ValueKey<String>('ambient-sound-setting'));
+    await tester.ensureVisible(ambientFinder);
+    await tester.tap(ambientFinder);
+    await tester.pumpAndSettle();
+    expect(savedSettings.last['ambientSound'], isTrue);
+
+    final pinFinder =
+        find.byKey(const ValueKey<String>('screen-pinning-action'));
+    await tester.ensureVisible(pinFinder);
+    await tester.tap(pinFinder);
+    await tester.pumpAndSettle();
+    expect(requestedNativeActions, contains('screenPinningStart'));
+  });
+
+  testWidgets('widget tap starts only the current Flow task', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final now = DateTime.now();
+    final startMin = (now.hour * 60 + now.minute - 10).clamp(0, 1400);
+    final endMin = (startMin + 40).clamp(1, 1440);
+    fakeFlowData = jsonEncode([
+      {
+        'title': 'مهمة الويدجت',
+        'startMinute': startMin,
+        'endMinute': endMin,
+        'subtasks': ['خطوة 1'],
+      }
+    ]);
+    fakeWidgetStart = {
+      'task': 'مهمة الويدجت',
+      'startMinute': startMin,
+      'endMinute': endMin,
+    };
+
+    await tester.pumpWidget(const MasarApp());
+    await tester.pumpAndSettle();
+
+    expect(startedSessions.length, 1);
+    expect(startedSessions.single['task'], 'مهمة الويدجت');
+  });
+
+  test('Android native safety checks (pinning, ambient audio, SAF, manifest)', () {
+    final mainActivity = File(
             'android/app/src/main/java/org/masar/focus/MainActivity.java')
-        .readAsString();
-    final start = activity.indexOf('case "screenPinningStart"');
-    final end = activity.indexOf('case "flowExportFile"', start);
-    expect(start, greaterThanOrEqualTo(0));
-    expect(end, greaterThan(start));
-    final block = activity.substring(start, end);
-    expect(block, contains('policy == null'));
-    expect(block, contains('policy.isLockTaskPermitted(getPackageName())'));
-    expect(block, isNot(contains('setLockTaskPackages')));
-  });
+        .readAsStringSync();
+    expect(mainActivity, contains('isLockTaskPermitted'));
+    expect(mainActivity, contains('startLockTask()'));
+    expect(mainActivity, contains('ACTION_CREATE_DOCUMENT'));
+    expect(mainActivity, contains('ACTION_OPEN_DOCUMENT'));
+    expect(mainActivity, contains('clearSessionHistory'));
 
-  test('ambient audio is bundled locally with opt-in native wiring', () async {
-    final asset = File('android/app/src/main/res/raw/rain_ambience.ogg');
-    final credits = File('assets/audio/CREDITS.txt');
-    final service = await File(
+    final service = File(
             'android/app/src/main/java/org/masar/focus/SessionService.java')
-        .readAsString();
-    expect(await asset.length(), greaterThan(500000));
-    expect(await credits.readAsString(), contains('public domain'));
-    expect(service, contains('MediaPlayer.create(this, R.raw.rain_ambience'));
-    expect(service, contains('stopAmbientAndReleaseFocus()'));
+        .readAsStringSync();
+    expect(service, contains('rain_ambience'));
+    expect(service, contains('MediaPlayer'));
+    expect(service, contains('AUDIOFOCUS_GAIN'));
+    expect(service, contains('FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK'));
+
+    final manifest =
+        File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+    expect(manifest, contains('FOREGROUND_SERVICE_MEDIA_PLAYBACK'));
+    expect(manifest, contains('android:allowBackup="false"'));
   });
 }

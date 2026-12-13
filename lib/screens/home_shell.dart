@@ -554,7 +554,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         _suggestedMinutes = data['suggestedMinutes'] as int? ?? 0;
         _suggestionSampleCount =
             (data['suggestionSampleCount'] as int? ?? 0).clamp(0, 5).toInt();
-        if (parsedRecords.isNotEmpty) {
+        if (rawRecords != null) {
           _sessionRecords = parsedRecords;
         }
         if (!_loaded) {
@@ -724,6 +724,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               _left = 0;
             });
             _syncElapsed.stop();
+            if (_activeTask != 'استراحة' && !_breakPromptShown) {
+              _breakPromptShown = true;
+              unawaited(_offerBreak());
+            }
           });
         }
         return true;
@@ -1096,9 +1100,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _confirmAndLeave() async {
     final leave = await _handleBack();
     if (leave && mounted) {
-      setState(() => _focus = false);
-      await _saveSettings();
-      if (mounted) Navigator.of(context).pop();
+      await SystemNavigator.pop();
     }
   }
 
@@ -1285,26 +1287,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               style: TextStyle(
                   color: ink, fontSize: 14, fontWeight: FontWeight.w800)),
           const SizedBox(height: 10),
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
-              for (final mins in [15, 25, 50, 90]) ...[
-                Expanded(
-                  child: FilledButton.tonal(
-                    onPressed: () => _quickStart(mins),
-                    style: FilledButton.styleFrom(
-                      backgroundColor:
-                          mins == 25 ? selectedSurfaceColor : softSurfaceColor,
-                      foregroundColor: ink,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14)),
-                    ),
-                    child: Text('$mins د',
-                        style: const TextStyle(fontWeight: FontWeight.w800)),
+              for (final mins in [15, 25, 50, 90])
+                FilledButton.tonal(
+                  onPressed: () => _quickStart(mins),
+                  style: FilledButton.styleFrom(
+                    backgroundColor:
+                        mins == 25 ? selectedSurfaceColor : softSurfaceColor,
+                    foregroundColor: ink,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 12),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14)),
                   ),
+                  child: Text('$mins د',
+                      style: const TextStyle(fontWeight: FontWeight.w800)),
                 ),
-                if (mins != 90) const SizedBox(width: 8),
-              ],
             ],
           ),
         ],

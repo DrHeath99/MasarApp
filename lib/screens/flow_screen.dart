@@ -147,15 +147,19 @@ class _FlowScreenState extends State<FlowScreen> {
                     final idx = existing.subtasks.indexOf(newSteps[i]);
                     return idx >= 0 ? existing.isSubtaskComplete(idx) : false;
                   });
+                  final startMin = start.hour * 60 + start.minute;
+                  final rawEndMin = end.hour * 60 + end.minute;
+                  final endMin = (rawEndMin == 0 && startMin > 0) ? 1440 : rawEndMin;
                   final task = FlowTask(
                     title: title,
-                    startMinute: start.hour * 60 + start.minute,
-                    endMinute: end.hour * 60 + end.minute,
+                    startMinute: startMin,
+                    endMinute: endMin,
                     subtasks: newSteps,
                     completedSubtasks: completedStates,
                     resumeNote: noteCtrl.text.trim(),
                   );
-                  final list = [...widget.tasks];
+                  final list = [...widget.tasks]
+                    ..sort((a, b) => a.startMinute.compareTo(b.startMinute));
                   if (editIndex != null &&
                       editIndex >= 0 &&
                       editIndex < list.length) {
@@ -203,17 +207,20 @@ class _FlowScreenState extends State<FlowScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('خطة فلو اليومية',
-                    style: TextStyle(
-                        fontSize: 22, fontWeight: FontWeight.w800, color: ink)),
-                const SizedBox(height: 2),
-                Text('رتّب مهامك زمنياً وانتقل بينها بسلاسة',
-                    style: TextStyle(fontSize: 13, color: muted)),
-              ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('خطة فلو اليومية',
+                      style: TextStyle(
+                          fontSize: 22, fontWeight: FontWeight.w800, color: ink)),
+                  const SizedBox(height: 2),
+                  Text('رتّب مهامك زمنياً وانتقل بينها بسلاسة',
+                      style: TextStyle(fontSize: 13, color: muted)),
+                ],
+              ),
             ),
+            const SizedBox(width: 8),
             FilledButton.icon(
               onPressed: () => _openTaskDialog(),
               icon: const Icon(Icons.add_rounded, size: 18),
