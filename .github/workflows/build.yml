@@ -47,6 +47,7 @@ jobs:
             echo "Bootstrapping Android host files via flutter create..."
             TMP_DIR=$(mktemp -d)
             flutter create "$TMP_DIR/scaffold" --platforms=android --org=org.masar --project-name=focus
+            rm -rf "$TMP_DIR/scaffold/android/app/src/main/kotlin"
             cp -rn "$TMP_DIR/scaffold/android/"* android/ || true
             chmod +x android/gradlew
             rm -rf "$TMP_DIR"
