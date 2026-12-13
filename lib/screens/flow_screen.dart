@@ -149,7 +149,8 @@ class _FlowScreenState extends State<FlowScreen> {
                   });
                   final startMin = start.hour * 60 + start.minute;
                   final rawEndMin = end.hour * 60 + end.minute;
-                  final endMin = (rawEndMin == 0 && startMin > 0) ? 1440 : rawEndMin;
+                  final endMin =
+                      (rawEndMin == 0 && startMin > 0) ? 1440 : rawEndMin;
                   final task = FlowTask(
                     title: title,
                     startMinute: startMin,
@@ -342,21 +343,24 @@ class _FlowScreenState extends State<FlowScreen> {
                     const SizedBox(height: 8),
                     ...List.generate(
                       task.subtasks.length,
-                      (subIdx) => CheckboxListTile(
-                        key: ValueKey<String>('flow-step-check-$idx-$subIdx'),
-                        value: task.isSubtaskComplete(subIdx),
-                        dense: true,
-                        visualDensity: VisualDensity.compact,
-                        controlAffinity: ListTileControlAffinity.leading,
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(task.subtasks[subIdx],
-                            style: TextStyle(color: ink, fontSize: 13)),
-                        onChanged: (value) async {
-                          final list = [...ordered];
-                          list[idx] =
-                              task.setSubtaskComplete(subIdx, value ?? false);
-                          await widget.onSaveTasks(list);
-                        },
+                      (subIdx) => Material(
+                        color: Colors.transparent,
+                        child: CheckboxListTile(
+                          key: ValueKey<String>('flow-step-check-$idx-$subIdx'),
+                          value: task.isSubtaskComplete(subIdx),
+                          dense: true,
+                          visualDensity: VisualDensity.compact,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(task.subtasks[subIdx],
+                              style: TextStyle(color: ink, fontSize: 13)),
+                          onChanged: (value) async {
+                            final list = [...ordered];
+                            list[idx] =
+                                task.setSubtaskComplete(subIdx, value ?? false);
+                            await widget.onSaveTasks(list);
+                          },
+                        ),
                       ),
                     ),
                   ],
